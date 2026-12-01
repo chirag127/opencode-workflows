@@ -14,13 +14,18 @@ the repo).
   finish a change with red tests.
 - Run tests with `npx bun test <path>` (Bun is a devDependency; no global bun is needed).
   `npm test` runs the unit and parity suites. `npx tsc --noEmit` must stay clean.
-- Do not add dependencies without discussing it first. Dependencies: `@opencode/codemode`,
-  `@opencode/plugin` (use **`import type` only** from it — the runtime does not need it),
-  `acorn`, `ajv`, `effect`, all pinned to opencode 2.3.0 (`effect` must stay the exact version
-  `@opencode/codemode` depends on, so both share one copy: 4.1.0). The TUI build adds devDependencies
-  only (`@opentui/core`, `@opentui/solid` 0.8.4 and `solid-js` 1.9.17, opencode 2.3.0's catalog, with
-  an npm `overrides` for `solid-js` like opencode's own); the TUI provides them at runtime. The GUI
-  build adds devDependencies only (`vite` 7.3.7 and `vite-plugin-solid` 2.11.10, opencode 2.3.0's
+- Do not add dependencies without discussing it first. Runtime dependencies: `psychoscript` (the
+  script interpreter; 0.x, pinned exactly, each bump reviewed against the P15/P16 guard tests),
+  `acorn`, `ajv`. `@opencode/plugin` is a devDependency and an optional peer (use **`import type`
+  only** from it: the host provides it at runtime). The plugin no longer depends on `effect` or
+  `@opencode/codemode`: opencode forces its own `effect` on every plugin module, so an interpreter
+  built on effect broke whenever the two versions drifted; psychoscript's root entry imports no effect.
+  The `@opencode/*` devDependencies follow one opencode release (2.4.3); `engines.opencode` and the
+  peer range (`>=2.4.0 <3`) say which hosts are expected to work (opencode does not enforce them; the
+  daily canary workflow tests the latest release). The TUI build adds devDependencies only
+  (`@opentui/core`, `@opentui/solid` 0.9.9 and `solid-js` 1.9.17, opencode 2.4.3's catalog, with an
+  npm `overrides` for `solid-js` like opencode's own); the TUI provides them at runtime. The GUI
+  build adds devDependencies only (`vite` 7.3.7 and `vite-plugin-solid` 2.11.10, opencode 2.4.3's
   catalog, for the `@opencode/plugin/gui/vite` preset); the desktop app provides `solid-js` and the SDK.
 - The engine (`src/engine.ts` and friends) is host-agnostic. Everything opencode-specific lives in
   `src/opencode/`. Engine tests use the fake runner in `tests/helpers/`.
@@ -43,16 +48,20 @@ the repo).
 
 ## Script sandbox
 
-Scripts run in `@opencode/codemode` (restricted JS interpreter, a bytecode VM since 2.3.0: async
-functions, closures, destructuring, generators, Promise, Map/Set/WeakMap/JSON/Math/Date/RegExp;
-since 2.3.0 also `this` in non-arrow functions, `bind`/`call`/`apply`, `Object.freeze`; NO classes,
-getters, user constructors, `globalThis`). Since 2.3.0 codemode has a global `require(name)` and
-`import(name)` that return native globals (`require("Math")`), so `src/sandbox.ts` hides `require`,
-guards `crypto`, and rejects `import()` to keep the P15 guards intact. Host functions are exposed as
-globals via `Extension.make`; they cannot receive functions (codemode rejects them as arguments), so
-`parallel`/`pipeline`/`budget` are written in a JS prelude inside the interpreter. Verified: host-global async calls run
-concurrently, host errors surface as catchable exceptions, `const Date = ...` shadowing works and
-`new Date()` on a user function throws.
+Scripts run in `psychoscript` (the confined bytecode interpreter opencode's own codemode wraps since
+2.4), through its Promise API (`Runtime.make` + `program(code).run({signal})`): async functions,
+closures, destructuring, generators, classes (fields, static, getters, `extends`), getters/setters,
+Promise, Map/Set/WeakMap/JSON/Math/Date/RegExp, `this`, `bind`/`call`/`apply`, `Object.freeze`,
+Buffer; NO `#private`, `new` on plain functions, `globalThis`, `Reflect`, `Intl`, `eval`, timers.
+psychoscript has a global `require(name)`/`import(name)` that return native globals
+(`require("Math")`), so `src/sandbox.ts` hides `require`, guards `crypto`, and rejects `import()` to
+keep the P15 guards intact. Host functions are exposed with `Host.fn`; the run uses `translate:
+{functions:"error", promises:"error"}`, so a function or a promise inside a host-call argument fails
+the call (opencode's codemode 2.4 drops functions and awaits promises, which would reorder agent
+indices). Host functions cannot call program functions, so `parallel`/`pipeline`/`budget` are written
+in a JS prelude inside the interpreter. Verified: host-global async calls run concurrently, host
+errors surface as catchable exceptions, `const Date = ...` shadowing works and `new Date()` on a user
+function throws. Known gap (hygiene, not a boundary): `new Date(0).constructor.now()` reaches the clock.
 
 ## Live opencode (e2e)
 

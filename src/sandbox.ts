@@ -1,4 +1,10 @@
-// Runs workflow script bodies inside the @opencode/codemode interpreter.
+// Runs workflow script bodies in the psychoscript interpreter (the confined JS interpreter opencode's
+// own codemode wraps since opencode 2.4). Using it directly, through its Promise API, keeps the
+// sandbox independent of opencode's `effect` version: psychoscript's root entry imports no effect,
+// so the host's runtime-module override of `effect` (which every opencode release may move) never
+// reaches the interpreter. Arguments crossing to the host are strict (`translate` "error"): a
+// function or a promise inside an argument fails the call, as before opencode 2.4, instead of being
+// dropped or awaited (awaiting would reorder agent indices and break resume caching).
 //
 // Program layout produced by buildProgram (line numbers matter — see BODY_LINE_OFFSET):
 //
@@ -32,8 +38,7 @@
 // are expected to observe the same signal to cancel the underlying work (child sessions).
 
 import { parse, type Node } from "acorn"
-import { CodeMode, Extension } from "@opencode/codemode"
-import { Effect } from "effect"
+import { Host, Runtime } from "psychoscript"
 import { PRELUDE } from "./prelude.ts"
 
 export type ExecuteResult =
@@ -250,10 +255,7 @@ class AbortedError extends Error {
   }
 }
 
-/**
- * A host global exposed to the script. Typed as a concrete function: codemode 2.4's
- * `Extension.Services` recurses into the members of a bare `Function` (TS2589).
- */
+/** A host global exposed to the script (plain data in, plain data or a Promise of it out). */
 export type HostGlobal = (...args: any[]) => unknown
 
 function wrapGlobals(globals: Record<string, HostGlobal>, signal: AbortSignal | undefined): Record<string, HostGlobal> {
@@ -276,9 +278,9 @@ function wrapGlobals(globals: Record<string, HostGlobal>, signal: AbortSignal | 
 }
 
 /**
- * Executes a program (normally from buildProgram) in codemode with `globals` exposed as host
- * functions. Never throws: failures come back as `{ok:false, kind, error}` where kind is a codemode
- * DiagnosticKind or "Aborted". Diagnostics carry body-relative line numbers.
+ * Executes a program (normally from buildProgram) in psychoscript with `globals` exposed as host
+ * functions. Never throws: failures come back as `{ok:false, kind, error}` where kind is a
+ * psychoscript diagnostic kind or "Aborted". Diagnostics carry body-relative line numbers.
  */
 export async function executeProgram(
   program: string,
@@ -293,9 +295,11 @@ export async function executeProgram(
   if (signal?.aborted) return { ok: false, kind: "Aborted", error: "Workflow aborted" }
   const offset = opts.lineOffset ?? (program.startsWith(HEADER_BEFORE_ARGS) ? BODY_LINE_OFFSET : 0)
 
-  const runtime = CodeMode.make({
-    extensions: [Extension.make({ name: "workflow", globals: wrapGlobals(globals, signal) })],
+  const wrapped = wrapGlobals(globals, signal)
+  const runtime = Runtime.make({
+    globals: () => Object.fromEntries(Object.entries(wrapped).map(([name, f]) => [name, Host.fn((args) => f(...args))])),
     limits: timeoutMs !== undefined ? { timeoutMs } : {},
+    translate: { functions: "error", promises: "error" },
   })
 
   let onAbort: (() => void) | undefined
@@ -307,7 +311,9 @@ export async function executeProgram(
 
   const run = (async (): Promise<ExecuteResult> => {
     try {
-      const r = await Effect.runPromise(runtime.execute(program), signal ? { signal } : undefined)
+      const r = await runtime.program(program).run(signal ? { signal } : undefined)
+      // Nothing here suspends a run; a suspended outcome would mean a host-level misuse.
+      if (r.ok === "suspended") return { ok: false, kind: "ExecutionFailure", error: "workflow script was suspended unexpectedly" }
       if (r.ok) return r.logs?.length ? { ok: true, value: r.value, logs: [...r.logs] } : { ok: true, value: r.value }
       if (signal?.aborted) return { ok: false, kind: "Aborted", error: "Workflow aborted" }
       const failure: ExecuteResult = { ok: false, kind: r.error.kind, error: remapMessage(r.error.message, offset) }

@@ -1,7 +1,7 @@
 // Workflow-authoring reference for the model (PARITY P58). AUTHORING_REFERENCE is served by the
 // `/workflow-authoring` command/skill; TOOL_DESCRIPTION is the `workflow` tool's description.
 // Modeled on Claude Code's workflow-authoring reference, adapted to this plugin's runtime
-// (opencode child sessions, the @opencode/codemode interpreter, OPENCODE_* env vars).
+// (opencode child sessions, the psychoscript interpreter, OPENCODE_* env vars).
 // Keep every ```js example that starts with `export const meta` a valid script: a unit test parses them.
 
 export const AUTHORING_REFERENCE = `# Workflow authoring reference
