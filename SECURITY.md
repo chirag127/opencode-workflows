@@ -3,7 +3,7 @@
 ## Supported versions
 
 Only the latest release of `@rphang/opencode-workflows` receives security fixes. The plugin
-supports one opencode version at a time (currently 2.3.0).
+supports the opencode releases named in the README (currently 2.4 and later 2.x; tested on 2.4.3).
 
 ## Reporting a vulnerability
 
@@ -22,7 +22,7 @@ Once a fix is released, the advisory is published and credits you, unless you pr
 The full description is in the **Security model** section of the [README](README.md#security-model).
 In short:
 
-- Workflow scripts are written by the model and run in opencode's codemode interpreter, with no
+- Workflow scripts are written by the model and run in the psychoscript interpreter, with no
   filesystem, network, shell, Node API or `import`. They can only call the workflow globals
   (`agent`, `parallel`, `pipeline`, ...).
 - Launching is opt-in and can be gated with an opencode permission rule on the `workflow` tool.

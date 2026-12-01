@@ -173,7 +173,10 @@ describe("GUI entry (desktop app companion, X28–X30)", () => {
       new Function("require", "module", "exports", code)(require, module, module.exports)
       const plugin = ("default" in module.exports ? module.exports.default : module.exports) as Record<string, unknown>
       expect(typeof plugin.setup).toBe("function")
-      expect(Object.keys(plugin).sort()).toEqual(["i18n", "setup"])
+      expect(Object.keys(plugin).sort()).toEqual(["i18n", "icons", "setup"])
+      // opencode 2.4 dropped the catalog's outline-steer; the plugin declares the same artwork.
+      expect(String((plugin as { icons?: Record<string, string> }).icons?.steer)).toMatch(/^<svg[\s\S]*currentColor[\s\S]*<\/svg>$/)
+      expect(Object.keys((plugin as { icons?: Record<string, string> }).icons ?? {}).sort()).toEqual(["running", "steer"])
       const i18n = plugin.i18n as { en: Record<string, unknown> }
       expect(Object.values(i18n.en).every((v) => typeof v === "string")).toBe(true)
       expect(i18n.en["panel.title"]).toBe("Workflows")
@@ -193,7 +196,7 @@ describe("README", () => {
     expect(readme).toContain("plugins/workflows.js")
     expect(readme).toContain('export { default } from "')
     expect(readme).toContain("file:///")
-    expect(readme).toContain("2.3.0")
+    expect(readme).toContain("2.4.3")
     expect(readme).toContain("--standalone")
     for (const cmd of ["/deep-research", "/workflows", "/workflow-authoring", "workflow_control", "ultracode"]) {
       expect(readme).toContain(cmd)

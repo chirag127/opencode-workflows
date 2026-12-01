@@ -3,7 +3,7 @@
 This page covers every install method in detail. For the short version, see the
 [README](../README.md#install).
 
-Requirements: **opencode 2.3.0** (the version the plugin is pinned to; use the 0.2.x releases on 2.0.15). opencode installs npm
+Requirements: **opencode 2.4 or a later 2.x release** (tested on 2.4.3; use the 0.3.x releases on 2.3.x, the 0.2.x releases on 2.0.15). opencode installs npm
 plugins itself, so you don't need Node, Bun or npm for the npm install. `git` is needed only for
 `isolation: 'worktree'` agents.
 
@@ -67,10 +67,10 @@ If you prefer a project-only install, put the same `plugins` entry in `<project>
 ### Pinning a version
 
 ```sh
-opencode plugin add @rphang/opencode-workflows@0.3.1
+opencode plugin add @rphang/opencode-workflows@0.4.0
 ```
 
-or `"plugins": ["@rphang/opencode-workflows@0.3.1"]`. A pinned spec is never flagged as outdated. To
+or `"plugins": ["@rphang/opencode-workflows@0.4.0"]`. A pinned spec is never flagged as outdated. To
 upgrade, change the version.
 
 ### Plugin options
@@ -125,7 +125,7 @@ in `.opencode/workflows/` and `~/.config/opencode/workflows/`.
 - `opencode plugin list` should list `@rphang/opencode-workflows` (plugin id `dynamic-workflows`) as
   active.
 - With `opencode serve`, `GET /api/plugin` shows
-  `{"id":"dynamic-workflows","source":{"type":"package","target":"@rphang/opencode-workflows","version":"0.3.1"},"state":{"status":"active"}}`,
+  `{"id":"dynamic-workflows","source":{"type":"package","target":"@rphang/opencode-workflows","version":"0.4.0"},"state":{"status":"active"}}`,
   and `GET /api/command` lists `workflows`, `workflow-authoring` and `deep-research`.
 
 ## From source

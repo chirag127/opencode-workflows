@@ -1,4 +1,10 @@
-// Runs workflow script bodies inside the @opencode/codemode interpreter.
+// Runs workflow script bodies in the psychoscript interpreter (the confined JS interpreter opencode's
+// own codemode wraps since opencode 2.4). Using it directly, through its Promise API, keeps the
+// sandbox independent of opencode's `effect` version: psychoscript's root entry imports no effect,
+// so the host's runtime-module override of `effect` (which every opencode release may move) never
+// reaches the interpreter. Arguments crossing to the host are strict (`translate` "error"): a
+// function or a promise inside an argument fails the call, as before opencode 2.4, instead of being
+// dropped or awaited (awaiting would reorder agent indices and break resume caching).
 //
 // Program layout produced by buildProgram (line numbers matter — see BODY_LINE_OFFSET):
 //
@@ -9,31 +15,30 @@
 //   <body>                          user body, Date constructions rewritten in place (same lines)
 //   })(); })(); })();               (CLOSE)
 //
-// Determinism guards (P15). codemode forbids `new` on any non-builtin function (user functions and
-// host extension functions alike), so a shadowing `Date` function cannot be constructed. Instead,
-// the body is parsed with acorn (same options codemode uses) and every `new Date(...)` whose `Date`
+// Determinism guards (P15). The interpreter forbids `new` on any non-builtin function (user functions
+// and host functions alike), so a shadowing `Date` function cannot be constructed. Instead, the body
+// is parsed with acorn (script goal, as the interpreter parses it) and every `new Date(...)` whose `Date`
 // is the global is rewritten to `__wf_newDate(...)`, and `x instanceof Date` to
 // `__wf_isDate(x)`. The rewrite only changes columns, never lines. `Date` itself is shadowed
 // by a plain function: `Date()` and `Date.now()` throw; `Date.UTC`/`Date.parse` delegate. `Math` is
 // a copy of the native members with `random` throwing, and `crypto` a stand-in whose
 // `randomUUID`/`getRandomValues` throw. The captured natives are hidden from the body, and so is
-// codemode's `require` (since 2.3.0 it loads a global by name, e.g. `require("Math")` would return
-// the native Math); `import()` does the same, so the body syntax check rejects it outright.
-// Known gaps: `new Date` via an alias (`const D = Date; new D(0)`) throws codemode's
+// the interpreter's `require` (it loads a global by name, e.g. `require("Math")` would return the
+// native Math); `import()` does the same, so the body syntax check rejects it outright.
+// Known gaps: `new Date` via an alias (`const D = Date; new D(0)`) throws the interpreter's
 // "cannot be constructed" error instead of working; `Date.prototype` is not exposed; the guards are
 // hygiene, not a security boundary — deliberate evasion such as `new Date(0).constructor.now()`
 // still reaches the native clock.
 // If the body declares its own binding named `Date`, no rewrite happens (its semantics are kept).
 //
-// Abort: executeProgram races the codemode Effect (run with Effect.runPromise's `signal`, which
-// interrupts the interpreter fiber — busy loops included) against the signal, and wraps every host
+// Abort: executeProgram races the run (psychoscript's `run({signal})`, which stops the interpreter,
+// busy loops included) against the signal, and wraps every host
 // global so that (a) calls made after abort throw immediately without reaching the host and
 // (b) pending async host calls reject as soon as the signal fires. The host functions themselves
 // are expected to observe the same signal to cancel the underlying work (child sessions).
 
 import { parse, type Node } from "acorn"
-import { CodeMode, Extension } from "@opencode/codemode"
-import { Effect } from "effect"
+import { Host, Runtime } from "psychoscript"
 import { PRELUDE } from "./prelude.ts"
 
 export type ExecuteResult =
@@ -182,7 +187,7 @@ function declaresDate(ast: AnyNode): boolean {
       if (n.id) patternNames(n.id, names)
       for (const p of n.params) patternNames(p, names)
     } else if (n.type === "CatchClause") patternNames(n.param, names)
-    else if (n.type === "ClassDeclaration" && n.id) patternNames(n.id, names)
+    else if ((n.type === "ClassDeclaration" || n.type === "ClassExpression") && n.id) patternNames(n.id, names)
   })
   return names.has("Date")
 }
@@ -250,14 +255,17 @@ class AbortedError extends Error {
   }
 }
 
-function wrapGlobals(globals: Record<string, Function>, signal: AbortSignal | undefined): Record<string, Function> {
+/** A host global exposed to the script (plain data in, plain data or a Promise of it out). */
+export type HostGlobal = (...args: any[]) => unknown
+
+function wrapGlobals(globals: Record<string, HostGlobal>, signal: AbortSignal | undefined): Record<string, HostGlobal> {
   if (!signal) return globals
   const aborted = new Promise<never>((_, reject) => {
     if (signal.aborted) reject(new AbortedError())
     else signal.addEventListener("abort", () => reject(new AbortedError()), { once: true })
   })
   aborted.catch(() => {})
-  const out: Record<string, Function> = {}
+  const out: Record<string, HostGlobal> = {}
   for (const [name, fn] of Object.entries(globals)) {
     out[name] = (...a: unknown[]) => {
       if (signal.aborted) throw new AbortedError()
@@ -270,13 +278,13 @@ function wrapGlobals(globals: Record<string, Function>, signal: AbortSignal | un
 }
 
 /**
- * Executes a program (normally from buildProgram) in codemode with `globals` exposed as host
- * functions. Never throws: failures come back as `{ok:false, kind, error}` where kind is a codemode
- * DiagnosticKind or "Aborted". Diagnostics carry body-relative line numbers.
+ * Executes a program (normally from buildProgram) in psychoscript with `globals` exposed as host
+ * functions. Never throws: failures come back as `{ok:false, kind, error}` where kind is a
+ * psychoscript diagnostic kind or "Aborted". Diagnostics carry body-relative line numbers.
  */
 export async function executeProgram(
   program: string,
-  globals: Record<string, Function>,
+  globals: Record<string, HostGlobal>,
   opts: ExecuteOptions = {},
 ): Promise<ExecuteResult> {
   if (program.startsWith(PARSE_ERROR_SENTINEL)) {
@@ -287,9 +295,11 @@ export async function executeProgram(
   if (signal?.aborted) return { ok: false, kind: "Aborted", error: "Workflow aborted" }
   const offset = opts.lineOffset ?? (program.startsWith(HEADER_BEFORE_ARGS) ? BODY_LINE_OFFSET : 0)
 
-  const runtime = CodeMode.make({
-    extensions: [Extension.make({ name: "workflow", globals: wrapGlobals(globals, signal) })],
+  const wrapped = wrapGlobals(globals, signal)
+  const runtime = Runtime.make({
+    globals: () => Object.fromEntries(Object.entries(wrapped).map(([name, f]) => [name, Host.fn((args) => f(...args))])),
     limits: timeoutMs !== undefined ? { timeoutMs } : {},
+    translate: { functions: "error", promises: "error" },
   })
 
   let onAbort: (() => void) | undefined
@@ -301,7 +311,9 @@ export async function executeProgram(
 
   const run = (async (): Promise<ExecuteResult> => {
     try {
-      const r = await Effect.runPromise(runtime.execute(program), signal ? { signal } : undefined)
+      const r = await runtime.program(program).run(signal ? { signal } : undefined)
+      // Nothing here suspends a run; a suspended outcome would mean a host-level misuse.
+      if (r.ok === "suspended") return { ok: false, kind: "ExecutionFailure", error: "workflow script was suspended unexpectedly" }
       if (r.ok) return r.logs?.length ? { ok: true, value: r.value, logs: [...r.logs] } : { ok: true, value: r.value }
       if (signal?.aborted) return { ok: false, kind: "Aborted", error: "Workflow aborted" }
       const failure: ExecuteResult = { ok: false, kind: r.error.kind, error: remapMessage(r.error.message, offset) }

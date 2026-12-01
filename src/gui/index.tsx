@@ -11,6 +11,7 @@
 
 import { Plugin } from "@opencode/plugin/gui"
 import en from "./i18n/en.ts"
+import { running, steer } from "./icons.ts"
 import { setup } from "./window.tsx"
 
-export default Plugin.define({ i18n: { en }, setup })
+export default Plugin.define({ i18n: { en }, icons: { steer, running }, setup })

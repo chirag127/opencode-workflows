@@ -160,14 +160,22 @@ path or a syntax error in the child.
 
 ## Language rules
 
-Scripts run in opencode's codemode interpreter, a restricted JavaScript interpreter.
+Scripts run in psychoscript (the interpreter opencode's own Code Mode uses), a confined JavaScript
+interpreter.
 
 - **Plain JavaScript, not TypeScript.** Type annotations, interfaces and generics fail to parse.
 - **No `import`, `import()` or `require`.** No filesystem, shell, network or Node API. Agents do that
   work, and the script only coordinates them.
-- **Not supported:** `class`, getters and setters, `new` on your own functions, `globalThis`.
-  (`this` in non-arrow functions, `bind`/`call`/`apply`, `Object.freeze` and `WeakMap` work since
-  opencode 2.3.0, but plain objects and closures read better.)
+- **Not supported:** `new` on your own functions, `#private` fields, `globalThis`, `Reflect`,
+  `Intl`, `eval`, timers. Classes, getters and setters, `this`, `bind`/`call`/`apply`,
+  `Object.freeze` and `WeakMap` work, but plain objects and closures read better.
+- **`agent()` options and other arguments are plain data.** A function or a promise inside them fails
+  the call ("contains a function", "contains an un-awaited Promise"): await first, then pass the value.
+- **Error locations:** a failed run reports script line numbers; inside the script, `e.message` is
+  reliable but the line numbers in `e.stack` count the interpreter's wrapper lines.
+- **Pending promises are capped at 10,000.** `parallel`/`pipeline` accept 4,096 items, but with
+  `async` wrappers that each `await agent(...)` the cap is reached at about 3,300; pass plain thunks
+  (`() => agent(x)`) or non-async stages for very large fan-outs.
 - **Available:** async/await, closures, arrow functions, destructuring, spread, template literals,
   `Promise`, `Map`, `Set`, `JSON`, `Math`, `RegExp`, array methods, and `new Date(x)` with an
   argument.

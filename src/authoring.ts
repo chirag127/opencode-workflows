@@ -1,7 +1,7 @@
 // Workflow-authoring reference for the model (PARITY P58). AUTHORING_REFERENCE is served by the
 // `/workflow-authoring` command/skill; TOOL_DESCRIPTION is the `workflow` tool's description.
 // Modeled on Claude Code's workflow-authoring reference, adapted to this plugin's runtime
-// (opencode child sessions, the @opencode/codemode interpreter, OPENCODE_* env vars).
+// (opencode child sessions, the psychoscript interpreter, OPENCODE_* env vars).
 // Keep every ```js example that starts with `export const meta` a valid script: a unit test parses them.
 
 export const AUTHORING_REFERENCE = `# Workflow authoring reference
@@ -157,8 +157,15 @@ outside the project) is denied, so put everything they need in the prompt.
 - Plain JavaScript, NOT TypeScript: type annotations (\`: string[]\`), interfaces and generics fail to parse.
 - No \`import\`, \`import()\` or \`require\`; no filesystem, shell, network or Node API. Agents do that
   work; the script only coordinates them.
-- Not supported by the interpreter: \`class\` declarations, getter/setter accessors, \`new\` on your
-  own functions, \`globalThis\`. Use plain objects, closures and arrow functions.
+- Not supported by the interpreter: \`new\` on your own functions, \`#private\` fields, \`globalThis\`.
+  A \`class\`, getter/setter accessors and \`this\` work, but plain objects, closures and arrow
+  functions read better.
+- Arguments to \`agent()\` and the other globals are plain data: a function or a promise inside them
+  fails the call. Await a promise first and pass its value.
+- \`e.message\` is reliable; the line numbers in \`e.stack\` count the interpreter's wrapper lines,
+  not your script's.
+- Large fan-outs: pass plain thunks (\`() => agent(x)\`) to \`parallel\`, not \`async () => { await agent(x) }\`;
+  the interpreter caps pending promises at 10,000, which async wrappers reach at about 3,300 items.
 - Available: async/await, closures, destructuring, spread, Promise, Map, Set, JSON, Math, RegExp,
   Array methods, \`new Date(x)\` with an argument.
 - **Determinism**: \`Date.now()\`, \`Math.random()\`, \`crypto.randomUUID()\` and a no-argument \`new Date()\` throw — they would
@@ -338,6 +345,6 @@ API:
 - pipeline(items, ...stages) → per-item stages, no barrier; stages get (prev, item, index); a throwing stage yields null. The default for multi-stage work.
 - parallel(thunks) → barrier; never rejects, failed thunks yield null.
 - phase(title), log(message), budget {total, spent(), remaining()}, workflow(nameOrRef, args?) (one nesting level).
-Always .filter(Boolean) results. Limits: 4096 items per parallel/pipeline call, 1000 agents per run, concurrency min(16, CPUs-2). No import/require, filesystem or network in the script; no class, getters or globalThis. Date.now(), Math.random(), crypto.randomUUID() and new Date() without arguments throw (they break resume) — pass timestamps via args.
+Always .filter(Boolean) results. Limits: 4096 items per parallel/pipeline call, 1000 agents per run, concurrency min(16, CPUs-2). No import/require, filesystem or network in the script; no globalThis, #private fields or new on plain functions; arguments to agent() and the other globals are plain data (no functions or promises). Date.now(), Math.random(), crypto.randomUUID() and new Date() without arguments throw (they break resume) — pass timestamps via args.
 
 Load the full reference with /workflow-authoring before writing a non-trivial script.`

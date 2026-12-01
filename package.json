@@ -1,6 +1,6 @@
 {
   "name": "@rphang/opencode-workflows",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Claude Code-style dynamic workflows for opencode v2: the model writes a JS orchestration script that fans work out to parallel subagents (agent, parallel, pipeline, budget, resume)",
   "type": "module",
   "main": "./dist/index.js",
@@ -66,10 +66,10 @@
   },
   "sideEffects": false,
   "devDependencies": {
-    "@opencode/cli": "2.3.0",
-    "@opencode/plugin": "2.3.0",
-    "@opentui/core": "0.8.4",
-    "@opentui/solid": "0.8.4",
+    "@opencode/cli": "2.4.3",
+    "@opencode/plugin": "2.4.3",
+    "@opentui/core": "0.9.9",
+    "@opentui/solid": "0.9.9",
     "@types/bun": "^1.4.2",
     "@types/node": "^26.6.2",
     "bun": "^1.4.2",
@@ -79,13 +79,12 @@
     "vite-plugin-solid": "2.11.10"
   },
   "dependencies": {
-    "@opencode/codemode": "2.3.0",
     "acorn": "8.18.0",
     "ajv": "8.20.0",
-    "effect": "4.1.0"
+    "psychoscript": "0.3.0"
   },
   "peerDependencies": {
-    "@opencode/plugin": "2.3.0"
+    "@opencode/plugin": ">=2.4.0 <3"
   },
   "peerDependenciesMeta": {
     "@opencode/plugin": {
@@ -93,7 +92,7 @@
     }
   },
   "engines": {
-    "opencode": "2.3.0"
+    "opencode": ">=2.4.0 <3"
   },
   "overrides": {
     "solid-js": "1.9.17"

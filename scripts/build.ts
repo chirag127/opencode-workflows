@@ -1,7 +1,6 @@
 // Builds the publishable package into dist/:
 //   dist/index.js   one ESM bundle of src/ (runtime dependencies stay external: they are declared in
-//                   package.json and installed next to the plugin, so `effect` is shared with
-//                   @opencode/codemode instead of being duplicated)
+//                   package.json and installed next to the plugin: psychoscript, acorn, ajv)
 //   dist/tui.js     the TUI companion (live progress tree), precompiled Solid JSX with every
 //                   host-provided module external (scripts/build-tui.ts)
 //   dist/gui-experimental.cjs

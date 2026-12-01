@@ -95,7 +95,7 @@ export type Outcome = "succeeded" | "failed" | "interrupted"
 
 /** opencode 2.3.0 SessionIdleBackground (the subset the plugin reads). */
 export interface FakeBackground {
-  kind: "shell" | "subagent" | "image"
+  kind: "shell" | "subagent" | "image" | "video" | "codemode"
   sessionID: string
   [k: string]: unknown
 }
@@ -286,6 +286,8 @@ export function createFakeCtx(opts: FakeCtxOptions = {}) {
     prompt: [] as { sessionID: string; text: string }[],
     interrupt: [] as any[],
     wait: [] as any[],
+    /** The AbortSignal of each wait() (opencode 2.4 request options), in call order. */
+    waitSignals: [] as AbortSignal[],
     worktreeCreate: [] as any[],
     worktreeRemove: [] as any[],
     modelList: 0,
@@ -578,9 +580,24 @@ export function createFakeCtx(opts: FakeCtxOptions = {}) {
           delivery: "steer",
         }
       },
-      async wait(input: { sessionID: string }) {
+      async wait(input: { sessionID: string }, options?: { signal?: AbortSignal }) {
         calls.wait.push(input)
         const s = need(input.sessionID)
+        // opencode 2.4: an aborted request option rejects the wait (the session keeps running).
+        const signal = options?.signal
+        if (signal) {
+          calls.waitSignals.push(signal)
+          if (signal.aborted) throw new Error("All fibers interrupted without error")
+        }
+        const aborted = signal
+          ? new Promise<never>((_, reject) => signal.addEventListener("abort", () => reject(new Error("All fibers interrupted without error")), { once: true }))
+          : undefined
+        aborted?.catch(() => {})
+        if (aborted) return Promise.race([this.waitIdle(input.sessionID), aborted])
+        return this.waitIdle(input.sessionID)
+      },
+      async waitIdle(sessionID: string) {
+        const s = need(sessionID)
         // opencode's wait is execution.awaitIdle: after an execution settles it checks again, so a
         // successor turn started at settle (resume:true doorbell, interrupt({resume:true})) is covered.
         for (;;) {

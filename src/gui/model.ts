@@ -12,6 +12,7 @@ import {
   footerParts,
   isActive,
   messagesText,
+  modelForms,
   progressText,
   STATUS_ICON,
   targetFor,
@@ -141,7 +142,13 @@ function normalized(r: RunView): RunView {
  * run error or a failed agent, warning while paused or with warnings. Undefined (no pill) when the
  * session has no active run.
  */
-export function pillView(tree: TreeStore, sessionID: string | null | undefined, t: Translate = translator()): PillView | undefined {
+export function pillView(
+  tree: TreeStore,
+  sessionID: string | null | undefined,
+  t: Translate = translator(),
+  /** The plugin's declared icons (opencode 2.4+): `running` animates a running run's row. */
+  icons: { running?: IconName } = {},
+): PillView | undefined {
   if (!sessionID) return undefined
   const runs = [...tree.runs.values()].map(normalized)
   const parts = footerParts(runs, sessionID)
@@ -154,7 +161,7 @@ export function pillView(tree: TreeStore, sessionID: string | null | undefined, 
       id: r.runId,
       label: r.workflowName,
       detail: progressText(r),
-      icon: r.status === "paused" ? "circle-exclamation" : "status-active",
+      icon: r.status === "paused" ? "circle-exclamation" : (icons.running ?? "status-active"),
       ...(tone ? { tone } : {}),
     }
   })
@@ -188,7 +195,9 @@ const BUTTON_ICON: Record<ButtonID, IconName> = {
   resume: "refresh",
   stop: "stop",
   message: "speech-bubble",
-  urgent: "outline-steer",
+  // Fallback only: the panel passes the plugin's declared steer icon (src/gui/icons.ts), since
+  // opencode 2.4 removed `outline-steer` from the app's catalog.
+  urgent: "enter",
 }
 
 /**
@@ -197,9 +206,13 @@ const BUTTON_ICON: Record<ButtonID, IconName> = {
  * direction that changes something), open (unless it is the session the panel is next to), pause or
  * resume on run rows, stop, message and urgent message.
  */
-export function rowButtons(row: Row, opts: { open: boolean; viewedSessionID?: string | null }, t: Translate = translator()): RowButton[] {
+export function rowButtons(
+  row: Row,
+  opts: { open: boolean; viewedSessionID?: string | null; icons?: Partial<Record<ButtonID, IconName>> },
+  t: Translate = translator(),
+): RowButton[] {
   const out: RowButton[] = []
-  const add = (id: ButtonID, key: string, label: string, icon: IconName = BUTTON_ICON[id]) => out.push({ id, key, icon, label })
+  const add = (id: ButtonID, key: string, label: string, icon: IconName = opts.icons?.[id] ?? BUTTON_ICON[id]) => out.push({ id, key, icon, label })
   const applies = (a: Action | null): a is Action => !!a && a.type !== "toast"
   if (row.kind !== "agent") {
     const key = opts.open ? "left" : "right"
@@ -230,6 +243,25 @@ export interface RowTextView {
   detail: string
   depth: 0 | 1 | 2
   tone?: RowTone
+  /** The detail with full `provider/model` refs, for the hover text; absent when it is the same. */
+  hint?: string
+}
+
+/**
+ * A model as the narrow panel shows it: the ref without its provider (`deepseek-v4.1-flash-free#low`),
+ * each one of a comma-separated list the same way; a free-form label stays as written.
+ */
+export function shortModel(model: string): string {
+  return model
+    .split(", ")
+    .map((m) => modelForms(m)[1] ?? m)
+    .join(", ")
+}
+
+function withHint(view: RowTextView, full: string[], short: string[]): RowTextView {
+  const detail = short.join(" · ")
+  const hint = full.join(" · ")
+  return hint === detail ? { ...view, detail } : { ...view, detail, hint }
 }
 
 const STATUS_TONE: Record<string, RowTone> = { failed: "danger", paused: "warning", completed: "success", stopped: "muted", cached: "muted" }
@@ -255,10 +287,10 @@ export function rowText(row: Row, now: number = Date.now()): RowTextView {
     if (p.running) parts.push(`${p.running} running`)
     if (p.tokens) parts.push(formatTokens(p.tokens))
     if (p.elapsedMs !== null && p.elapsedMs !== undefined) parts.push(formatDuration(p.elapsedMs))
-    if (p.model) parts.unshift(p.model)
     // A declared phase is listed before its first agent starts (0/0): that is pending, not done.
     const done = p.agents > 0 && p.done >= p.agents
-    return { glyph: p.running ? STATUS_ICON.running! : done ? STATUS_ICON.completed! : STATUS_ICON.queued!, title: row.title, detail: parts.join(" · "), depth: 1 }
+    const view: RowTextView = { glyph: p.running ? STATUS_ICON.running! : done ? STATUS_ICON.completed! : STATUS_ICON.queued!, title: row.title, detail: "", depth: 1 }
+    return p.model ? withHint(view, [p.model, ...parts], [shortModel(p.model), ...parts]) : { ...view, detail: parts.join(" · ") }
   }
   const a = row.agent
   const parts: string[] = [a.status]
@@ -266,13 +298,15 @@ export function rowText(row: Row, now: number = Date.now()): RowTextView {
     parts.push(formatTokens(Number(a.tokens) || 0))
     if (a.startedAt !== null && a.startedAt !== undefined) parts.push(formatDuration((a.endedAt ?? now) - a.startedAt))
   }
-  if (a.model) parts.push(a.model)
+  const modelAt = a.model ? parts.push(a.model) - 1 : -1
   if (a.status === "running" && a.activity) parts.push(activityText(a.activity))
   if (a.status === "failed" && a.error) parts.push(firstLine(a.error))
   const msgs = a.messages ? messagesText(a.messages) : ""
   if (msgs) parts.push(msgs)
   const tone = STATUS_TONE[a.status]
-  return { glyph: STATUS_ICON[a.status] ?? "?", title: `#${a.index} ${a.label}`, detail: parts.join(" · "), depth: 2, ...(tone ? { tone } : {}) }
+  const view: RowTextView = { glyph: STATUS_ICON[a.status] ?? "?", title: `#${a.index} ${a.label}`, detail: "", depth: 2, ...(tone ? { tone } : {}) }
+  const short = parts.map((part, i) => (i === modelAt ? shortModel(part) : part))
+  return withHint(view, parts, short)
 }
 
 /** The panel's status line: "" when the tree is there, else why not (one line). */

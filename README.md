@@ -7,7 +7,7 @@ script runs in the background, and its result comes back to your session when it
 [![CI](https://github.com/rphang/opencode-workflows/actions/workflows/ci.yml/badge.svg)](https://github.com/rphang/opencode-workflows/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/@rphang/opencode-workflows)](https://www.npmjs.com/package/@rphang/opencode-workflows)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![opencode 2.3.0](https://img.shields.io/badge/opencode-2.3.0-black)](#requirements)
+[![opencode 2.4+](https://img.shields.io/badge/opencode-2.4%2B-black)](#requirements)
 
 ```sh
 opencode plugin add @rphang/opencode-workflows
@@ -125,12 +125,14 @@ run (6 agents, under a minute) is in [`demo/DEMO-OUTPUT.md`](demo/DEMO-OUTPUT.md
 
 ## Requirements
 
-- **opencode 2.3.0.** The plugin is pinned to this exact version (`engines.opencode`, and the
-  `@opencode/*` dependencies are 2.3.0). Other 2.x versions are untested; 2.2.x and older will not
-  load the TUI part (it needs OpenTUI 0.8). For opencode 2.0.15 use the plugin's 0.2.x releases.
-  opencode v1 is not supported, because the plugin uses the v2 plugin API. Check your version with
-  `opencode --version`, which should print `opencode v2.3.0`. One way to install or pin that
-  version is the npm package: `npm install -g @opencode/cli@2.3.0` (this needs Node.js and npm).
+- **opencode 2.4 or a later 2.x release; tested on 2.4.3.** The plugin no longer depends on
+  opencode's internal script runtime (it runs scripts on psychoscript, the interpreter opencode
+  itself uses), so a new opencode release usually keeps working; a daily canary job tests each new
+  release and reports what breaks. Features that need a newer API than the host has turn themselves
+  off instead of failing. For opencode 2.3.x use the plugin's 0.3.x releases, for 2.0.15 the 0.2.x
+  releases. opencode v1 is not supported, because the plugin uses the v2 plugin API. Check your
+  version with `opencode --version`. One way to install a given version is the npm package:
+  `npm install -g @opencode/cli@2.4.3` (this needs Node.js and npm).
   See [opencode's docs](https://opencode.ai/docs) for other install methods.
 - **Nothing else for the plugin.** opencode downloads and installs npm plugins itself, so the
   plugin needs no Node, Bun or npm of its own (your opencode install method might).
@@ -177,7 +179,7 @@ testing). If it doesn't, run `opencode service restart` or restart the TUI.
 
   ```text
   ID                 VERSION  SOURCE
-  dynamic-workflows  0.3.1    @rphang/opencode-workflows
+  dynamic-workflows  0.4.0    @rphang/opencode-workflows
   ```
 
   The first `opencode` command after an install starts the background service, and `plugin list`
@@ -189,7 +191,7 @@ testing). If it doesn't, run `opencode service restart` or restart the TUI.
 
 | I want to… | Do this |
 |---|---|
-| Pin a version | `opencode plugin add @rphang/opencode-workflows@0.3.1`, or `"plugins": ["@rphang/opencode-workflows@0.3.1"]` |
+| Pin a version | `opencode plugin add @rphang/opencode-workflows@0.4.0`, or `"plugins": ["@rphang/opencode-workflows@0.4.0"]` |
 | Pass plugin options | `"plugins": [{ "package": "@rphang/opencode-workflows", "options": { "sizeGuideline": "small" } }]` (see [Configuration](#configuration)) |
 | Install for one project only | The same `plugins` entry in `<project>/opencode.json`. Worktree agents then need that config committed, so the global install is recommended. |
 | Update | Unpinned installs track `latest`. opencode checks for updates every 24 h; run `opencode plugin check`, then `opencode plugin update @rphang/opencode-workflows`. To update a pinned install, change the version in the config. |
@@ -641,7 +643,7 @@ Also:
 - **You opt in.** The model is told to launch a workflow only when you ask. There is no approval
   dialog (P56). To confirm each launch, set an opencode permission rule of `ask` for the `workflow`
   tool.
-- **The script is sandboxed.** It runs in opencode's codemode interpreter, with no filesystem,
+- **The script is sandboxed.** It runs in the psychoscript interpreter, with no filesystem,
   network, shell, Node API or `import`. It can only call the globals listed above. Only the agents
   touch your files.
 - **Agents get your permissions, never more.** Each child session copies the parent session's rules
@@ -743,7 +745,15 @@ whatever model you pick. It has not been tested with Copilot, though. Every agen
 requests, so providers that bill or rate-limit per request will feel a large fan-out.
 
 **Does it work with opencode v1?**
-No. It needs the opencode v2 plugin API and is pinned to 2.3.0.
+No. It needs the opencode v2 plugin API (opencode 2.4 or later).
+
+**How is this different from opencode's own Code Mode `agent()`?**
+opencode 2.4 added an experimental `agent()`/`llm()` inside its Code Mode `execute` tool (off by
+default; the `codemode_agents` flag turns it on). It starts child agents with schema-checked results
+from a script, much like this plugin's `agent()`. This plugin adds what that does not have: Claude
+Code's `workflow` tool and script format, `parallel`/`pipeline`/`phase`/`budget`, nested
+`workflow()` calls, saved workflows and commands, resume from the journal, steering running agents,
+worktree isolation, and the live progress tree in the TUI and the desktop app. Both can be on at once.
 
 **Do I need Claude Code or an Anthropic account?**
 No. This is an independent reimplementation for opencode, and it runs on any provider opencode
@@ -789,8 +799,8 @@ Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 ## Acknowledgements
 
 Inspired by, and modeled on, the [dynamic workflows](https://code.claude.com/docs/en/workflows) of
-Anthropic's Claude Code. Built on [opencode](https://opencode.ai) and its `@opencode/codemode`
-interpreter.
+Anthropic's Claude Code. Built on [opencode](https://opencode.ai) and the
+[psychoscript](https://github.com/anomalyco/psychoscript) interpreter.
 
 This project is **not affiliated with, endorsed by or sponsored by Anthropic or the opencode team**.
 "Claude" and "Claude Code" are trademarks of Anthropic, PBC. opencode is the work of its respective

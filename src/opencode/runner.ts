@@ -390,9 +390,33 @@ export function createOpencodeRunner(ctx: RunnerContext, options: OpencodeRunner
       /** Schema agents: a message can no longer change an accepted submission (X02). */
       const submittedGuard = async () => ((await registry.read(sessionID!))?.accepted ? ("submitted" as const) : undefined)
 
+      /**
+       * session.wait() raced against the stop signal. The wait gets its own AbortSignal, aborted as
+       * soon as the race settles: opencode 2.4 then rejects it and drops the server-side waiter (the
+       * child session keeps running; stopping it is the interrupt's job), so a stopped agent never
+       * leaves a wait pending. Older hosts ignore the option and the race alone decides.
+       */
+      const waitOrStop = async (): Promise<"idle" | StopReason> => {
+        const ac = new AbortController()
+        try {
+          return await Promise.race([
+            ctx.session.wait({ sessionID: sessionID! }, { signal: ac.signal }).then(
+              () => "idle" as const,
+              (e: unknown) => {
+                if (ac.signal.aborted) return new Promise<never>(() => {})
+                throw e
+              },
+            ),
+            stopped,
+          ])
+        } finally {
+          ac.abort()
+        }
+      }
+
       /** Waits for the child to go idle, or the stop signal. */
       const idle = async (): Promise<boolean> => {
-        const done = await Promise.race([ctx.session.wait({ sessionID: sessionID! }).then(() => "idle" as const), stopped])
+        const done = await waitOrStop()
         return done === "idle" && !stopReason
       }
 
@@ -469,7 +493,9 @@ export function createOpencodeRunner(ctx: RunnerContext, options: OpencodeRunner
             // already idle / gone
           }
           // Give the child a moment to settle so the final usage is recorded.
-          await Promise.race([ctx.session.wait({ sessionID }).catch(() => {}), new Promise((r) => setTimeout(r, 2000))])
+          const settle = new AbortController()
+          await Promise.race([ctx.session.wait({ sessionID }, { signal: settle.signal }).catch(() => {}), new Promise((r) => setTimeout(r, 2000))])
+          settle.abort()
           await refreshUsage()
         }
         if (stopReason === "timeout") {
@@ -521,7 +547,7 @@ export function createOpencodeRunner(ctx: RunnerContext, options: OpencodeRunner
         // The window opens once the prompt is in: a steer sent before it could wake the idle session
         // into a turn of its own.
         mailbox?.open()
-        const done = await Promise.race([ctx.session.wait({ sessionID: sessionID! }).then(() => "idle" as const), stopped])
+        const done = await waitOrStop()
         if (done !== "idle" || stopReason) return stoppedOutcome()
         if (!(await awaitBackground())) return stoppedOutcome()
         if (!(await settleMessages())) return stoppedOutcome()

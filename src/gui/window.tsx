@@ -19,6 +19,7 @@ import {
   MenuItem,
   Panel,
   type Context,
+  type IconName,
   type MountedSession,
   type PanelTab,
   type SessionPanelMenuItem,
@@ -83,6 +84,11 @@ function quietly(f: () => void): void {
 }
 
 export function setup(ctx: Context): void {
+  // The declared `steer` icon (src/gui/icons.ts). Hosts before opencode 2.4 have no `ctx.icons`;
+  // the urgent button then keeps its catalog fallback.
+  const declared = (ctx as { readonly icons?: { readonly steer?: IconName; readonly running?: IconName } }).icons
+  const buttonIcons = declared?.steer ? { urgent: declared.steer } : undefined
+  const pillIcons = declared?.running ? { running: declared.running } : {}
   const t: Translate = (key, params) => ctx.t(key, params)
   const key = panelKey(ctx.id)
   const [version, setVersion] = createSignal(0)
@@ -395,6 +401,7 @@ export function setup(ctx: Context): void {
           }}
           viewedSessionID={() => target()?.sessionID ?? null}
           isOpen={(k) => isOpen(rows(), k)}
+          icons={buttonIcons}
           run={(row, k) => {
             const tg = target()
             const a = actionFor(row, k)
@@ -438,7 +445,7 @@ export function setup(ctx: Context): void {
       const target = targetOf(input.session)
       const e = entryOf(target)
       if (!target || !e?.sync.available) return undefined
-      const v = pillView(e.sync.tree, target.sessionID, t)
+      const v = pillView(e.sync.tree, target.sessionID, t, pillIcons)
       if (!v) return undefined
       const session = input.session
       return {

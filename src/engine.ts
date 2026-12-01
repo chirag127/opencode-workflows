@@ -1,4 +1,4 @@
-// Host-agnostic workflow engine: runs one workflow script body in the codemode sandbox and backs
+// Host-agnostic workflow engine: runs one workflow script body in the interpreter sandbox and backs
 // the script API (agent / phase / log / budget / workflow) with an AgentRunner.
 //
 // Semantics (see docs/PARITY.md):
@@ -40,7 +40,7 @@ import { availableParallelism, cpus } from "node:os"
 import { join } from "node:path"
 import { agentKey, type ReplayCursor } from "./journal.ts"
 import { AgentMailbox, type MessageFrom, type MessageVia } from "./mailbox.ts"
-import { buildProgram, executeProgram } from "./sandbox.ts"
+import { buildProgram, executeProgram, type HostGlobal } from "./sandbox.ts"
 import { preflightSchema } from "./schema.ts"
 import { SCRIPT_FILE, type RunStore } from "./store.ts"
 import {
@@ -129,7 +129,7 @@ export interface StartRunOptions {
   warnings?: string[]
   /** Minimum interval between run.json snapshot writes. Default 500 ms. */
   summaryThrottleMs?: number
-  /** Optional wall-clock limit for the script (codemode timeout). Default none. */
+  /** Optional wall-clock limit for the script (the interpreter's timeout). Default none. */
   timeoutMs?: number
   /**
    * How long finish() waits for the agents it just aborted (unawaited, or all of them on
@@ -649,7 +649,7 @@ export class WorkflowRun {
     void this.settled()
   }
 
-  private globals(ctx: ExecContext): Record<string, Function> {
+  private globals(ctx: ExecContext): Record<string, HostGlobal> {
     return {
       __agent: (prompt: unknown, opts: unknown) => this.callAgent(ctx, prompt, opts),
       __phase: (title: unknown) => this.setPhase(ctx, String(title)),
@@ -935,7 +935,7 @@ export class WorkflowRun {
     const resolved = await resolver(ref)
     const name = resolved.meta?.name || (typeof ref === "string" ? ref : ref.scriptPath)
     const child: ExecContext = { depth: ctx.depth + 1, phase: ctx.phase, name }
-    // codemode delivers undefined as null, so the prelude says whether args were given: an
+    // The interpreter delivers undefined as null, so the prelude says whether args were given: an
     // omitted (or undefined) argument leaves the child's `args` undefined, an explicit null stays null.
     const program = buildProgram(resolved.body, hasArgs ? args : undefined)
     const res = await executeProgram(program, this.globals(child), { signal: this.controller.signal })

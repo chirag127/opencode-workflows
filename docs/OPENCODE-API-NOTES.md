@@ -6,6 +6,53 @@ the throwaway plugins in `tests/e2e/spikes/` (`explore.js`, `runner-live.ts`), u
 The fake in `tests/helpers/fake-opencode-ctx.ts` mirrors these shapes. The first section lists what
 changed in **2.3.0** (the current pin).
 
+## Changes in 2.4.x (2.4.3) *(source and executed probes; not re-verified live)*
+
+Read from the `v2.3.0..v2.4.3` tags; claims were checked by a second, adversarial pass (source and
+probe scripts). The plugin's unit and parity suites pass against 2.4.3.
+
+- **Plugin API surface we call: unchanged.** `SessionDomain` is the same type; the session event
+  names and shapes we subscribe to are unchanged; `ctx.session.wait` is still there (only the HTTP
+  client's `client.session.wait` is marked deprecated).
+- **Request options with a signal.** Plugin API calls take `{signal}` as a second argument
+  (#65980, #66041). `ctx.session.wait({sessionID}, {signal})` rejects when the signal aborts
+  (`"All fibers interrupted without error"`, not `signal.reason`) and drops the server-side waiter;
+  it does **not** interrupt the session. 2.3 ignores the argument.
+- **New background job kinds that wake their session:** `video` (registered while a video-capable
+  model is configured; `experimental.video_generate:false` turns it off) and `codemode` (only with
+  the `full_codemode` flag: an `execute` call started with `background:true` or running past 2
+  minutes). They appear in the `experimental.idle` event's `background` list (`video`: `{kind,
+  sessionID, path}`, `codemode`: `{kind, sessionID, jobID}`). Job reports are now
+  `<background-result kind="…">` (was `<subagent>`). New event `experimental.job.updated
+  {info: Job.Info}`; `experimental.job.list/cancel` exist on the client, not in the plugin context.
+- **Permission reject batch narrowed** (#64343): rejecting a request rejects the pending requests of
+  the same session with the same `source.messageID` (requests without a source all match), no longer
+  every pending request of the session.
+- **Code Mode / interpreter.** `@opencode/codemode` now wraps **psychoscript** 0.3.0, a separate
+  package (#64487 and others). codemode runs it with `translate: {functions:"drop", promises:"await"}`:
+  a function inside a host-call argument is silently dropped and a promise argument is awaited
+  (both were errors before). psychoscript's own default is `"error"`, and its root entry imports no
+  `effect`. The plugin therefore runs scripts on psychoscript directly (see AGENTS.md). Newly
+  supported in scripts: classes (fields, static, getters, `extends`, but not extending built-ins),
+  getters/setters, labeled `continue`, async generators, iterator helpers, `Buffer`, `Error.stack`
+  (raw program lines). `toLocale*` follows the host time zone. Still absent: `globalThis`, `Reflect`,
+  `Intl`, `eval`, `Function` constructors, timers, `performance`.
+- **Upstream overlap:** Code Mode has its own `agent()`/`llm()` with JSON-Schema results behind the
+  `codemode_agents` flag (#66278; off in release builds, on with `OPENCODE_FLAGS=codemode_agents` or
+  `experimental.codemode_agents`). It runs inside the host's Code Mode, not in this plugin.
+- **Still true:** `parentID` and `location` are mutually exclusive and parentID children still post
+  reports that wake the parent (only automation runs, `ses_aut_*`, are quiet); no inbox list/cancel,
+  no structured session output, no child model inheritance, `vcs.status()` ignores the location.
+- **TUI/GUI.** opencode 2.4.3 runs OpenTUI 0.9.9 (the precompiled `dist/tui.js` is byte-identical to
+  the 0.8.4 build); the plugin peer floor dropped to `>=0.8.0`. The app catalog icon `outline-steer`
+  was removed (#64577); GUI plugins declare their own SVG icons with `Plugin.define({ icons })` and
+  read their names from `ctx.icons` (only on the setup context). New TUI slot
+  `session.composer.top` and `data.job.list(sessionID)`. Plugins still cannot customise tool-call
+  rendering, and GUI plugins still load only in the desktop app.
+- **No version contract.** opencode never reads a plugin's `engines.opencode`; the host forces its own
+  `effect` and `@opencode/plugin` on every plugin module (packages/plugin/src/runtime.ts), even under
+  the plugin's `node_modules`, so a plugin dependency built on `effect` must match the host's.
+
 ## Changes in 2.3.0 *(source; not yet re-verified live)*
 
 Read from the `v2.0.15..v2.3.0` tags of `anomalyco/opencode`; the unit and parity suites pass against

@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test"
-import { BODY_LINE_OFFSET, buildProgram, checkBodySyntax, executeProgram, type ExecuteResult } from "../../src/sandbox.ts"
+import { BODY_LINE_OFFSET, buildProgram, checkBodySyntax, executeProgram, type ExecuteResult, type HostGlobal } from "../../src/sandbox.ts"
 import { PRELUDE } from "../../src/prelude.ts"
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
 /** Host globals with sensible defaults; override per test. */
-function hostGlobals(over: Record<string, Function> = {}): Record<string, Function> {
+function hostGlobals(over: Record<string, HostGlobal> = {}): Record<string, HostGlobal> {
   return {
     __agent: async (prompt: string) => `echo:${prompt}`,
     __phase: () => undefined,
@@ -17,7 +17,7 @@ function hostGlobals(over: Record<string, Function> = {}): Record<string, Functi
   }
 }
 
-async function run(body: string, args?: unknown, globals: Record<string, Function> = {}, opts = {}) {
+async function run(body: string, args?: unknown, globals: Record<string, HostGlobal> = {}, opts = {}) {
   return executeProgram(buildProgram(body, args), hostGlobals(globals), opts)
 }
 
@@ -132,6 +132,10 @@ describe("determinism guards (P15)", () => {
   test("body cannot close the wrapper early to escape the guards", async () => {
     const r = err(await run("})(); })(); return Math.random(); (async () => { (async () => {"))
     expect(r.kind).toBe("ParseError")
+  })
+  test("a class expression named Date keeps its own semantics (no rewrite of its `new Date`)", async () => {
+    const r = ok(await run("const X = class Date { constructor(v) { this.v = v } static make() { return new Date(5) } }\nreturn X.make().v"))
+    expect(r).toBe(5)
   })
   test("line numbers stay correct after the Date rewrite", async () => {
     const r = err(await run("const d = new Date(0)\nconst e = new Date(1)\nnull.x"))

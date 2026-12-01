@@ -70,7 +70,7 @@ describe("P01 tool input", () => {
     // The freeform workflow_script tool (X24) is a separate tool and must not touch this one.
     const sha = (v: string) => createHash("sha256").update(v).digest("hex")
     expect(sha(JSON.stringify(WORKFLOW_INPUT_SCHEMA))).toBe("67ede3b7265cc247f9ba6d80828bcd6dd61190deff4e04839cd9d3a795104ac9")
-    expect(sha(TOOL_DESCRIPTION)).toBe("6abf884cd52b7e936700c175dc03cc7adc6ec84c3e9d592bc97889e7ffbae954")
+    expect(sha(TOOL_DESCRIPTION)).toBe("8a29eb06a194e7993164d62f7d5b5f159ca67ccd87a2f3c209cf1aca5736e111")
     for (const options of [{}, { freeformTool: false }]) {
       const p = await h.setup({ options })
       const tool = p.tools().get("workflow")!

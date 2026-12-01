@@ -248,6 +248,20 @@ describe("P15 determinism guards", () => {
 })
 
 describe("P16 no host access", () => {
+  test("P16 a function inside agent() arguments fails the call instead of being silently dropped", async () => {
+    const p = await h.setup()
+    await p.call({ script: script(`try { await agent("p", { label: "x", cb: () => 1 }); return "ran" } catch (e) { return "threw:" + e.message }`) })
+    expect(String(p.resultOf(await p.notification(0)))).toMatch(/^threw:.*function/)
+    expect(p.runner.calls.length).toBe(0)
+  })
+
+  test("P16 a promise passed to agent() fails the call instead of being awaited (agent indices stay in call order)", async () => {
+    const p = await h.setup()
+    await p.call({ script: script(`try { await agent(Promise.resolve("p")); return "ran" } catch (e) { return "threw:" + e.message }`) })
+    expect(String(p.resultOf(await p.notification(0)))).toMatch(/^threw:.*[Pp]romise/)
+    expect(p.runner.calls.length).toBe(0)
+  })
+
   test("P16 require, process, fetch, globalThis, Bun, setTimeout, eval are unavailable", async () => {
     const p = await h.setup()
     await p.call({

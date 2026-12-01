@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { agentKey } from "../../src/journal.ts"
 import { MAX_MESSAGE_CHARS, MAX_MESSAGES_PER_AGENT } from "../../src/mailbox.ts"
+import { ownJobs } from "../../src/opencode/background.ts"
 import { formatOrchestratorMessage, STEERING_PREAMBLE_LINE } from "../../src/opencode/steer.ts"
 import { STRUCTURED_SUBAGENT_PREAMBLE, SUBAGENT_PREAMBLE } from "../../src/opencode/runner.ts"
 import type { AgentRunner } from "../../src/types.ts"
@@ -628,5 +629,42 @@ describe("X31 background jobs (opencode 2.3+)", () => {
     const rec = await h.store.readAgentRecord(out.runId!, 0)
     expect(rec?.warnings ?? []).toEqual([])
     expect([...p.fake.storage.keys()].filter((k) => k.startsWith("workflow-jobs/"))).toEqual([])
+  })
+
+  test("X31 opencode 2.4: video and codemode jobs are awaited like subagent and image jobs; shells and other sessions' jobs are not", () => {
+    const S1 = "ses_child", S2 = "ses_other"
+    const jobs = ownJobs(S1, [
+      { kind: "subagent", sessionID: S1, description: "scan the repo" },
+      { kind: "image", sessionID: S1, path: "out/logo.png" },
+      { kind: "video", sessionID: S1, path: "out/demo.mp4" },
+      { kind: "codemode", sessionID: S1, jobID: "job_abc" },
+      { kind: "shell", sessionID: S1, description: "npm run dev" },
+      { kind: "video", sessionID: S2, path: "x.mp4" },
+    ])
+    expect(jobs).toEqual([
+      { kind: "subagent", label: "scan the repo" },
+      { kind: "image", label: "out/logo.png" },
+      { kind: "video", label: "out/demo.mp4" },
+      { kind: "codemode", label: "job_abc" },
+    ])
+  })
+
+  test("X31 real runner: an agent whose background video job is still rendering is not read until the job reported", async () => {
+    let p!: Plugged
+    p = await h.setup({
+      real: true,
+      fake: {
+        respond: ({ turn, session, successor }) => {
+          if (turn === 0) {
+            const job = p.fake.startBackground(session.info.id, { kind: "video", path: "out/demo.mp4" })
+            setTimeout(() => void p.fake.finishBackground(session.info.id, job, '<background-result kind="video">out/demo.mp4</background-result>'), 40)
+            return { text: "Rendering the video in the background." }
+          }
+          return successor ? { text: "The video is at out/demo.mp4." } : { text: "unexpected" }
+        },
+      },
+    })
+    await p.call({ script: script(`return await agent("make a demo video")`) })
+    expect(p.resultOf(await p.notification(0))).toBe("The video is at out/demo.mp4.")
   })
 })

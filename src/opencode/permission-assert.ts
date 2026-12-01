@@ -9,8 +9,10 @@
 // prompt only when that fiber ends, so a prompt would outlive whoever waits on it. Every assert made
 // here is therefore bounded, and when its caller gives up the prompt it raised is withdrawn by
 // replying "reject" to it (permission.list → the request with our tool call as `source`, or our
-// nonce in `metadata`). Core applies a reject to every pending prompt of that session (a batch), so
-// a withdrawal also rejects any other prompt open in the parent session at that moment.
+// nonce in `metadata`). Core applies a reject to a batch: on opencode 2.3 every pending prompt of
+// that session; since 2.4 only the pending prompts of that session with the same `source.messageID`
+// (requests without a source all match each other), so a withdrawal no longer rejects unrelated
+// prompts of the parent's other messages.
 //
 // The `workflow` tool call is the only interactive path, bounded by the call's abort signal (the
 // user cancelling the call). A workflow() call inside a running script happens in the background,
