@@ -157,8 +157,11 @@ outside the project) is denied, so put everything they need in the prompt.
 - Plain JavaScript, NOT TypeScript: type annotations (\`: string[]\`), interfaces and generics fail to parse.
 - No \`import\`, \`import()\` or \`require\`; no filesystem, shell, network or Node API. Agents do that
   work; the script only coordinates them.
-- Not supported by the interpreter: \`class\` declarations, getter/setter accessors, \`new\` on your
-  own functions, \`globalThis\`. Use plain objects, closures and arrow functions.
+- Not supported by the interpreter: \`new\` on your own functions, \`#private\` fields, \`globalThis\`.
+  A \`class\`, getter/setter accessors and \`this\` work, but plain objects, closures and arrow
+  functions read better.
+- Arguments to \`agent()\` and the other globals are plain data: a function or a promise inside them
+  fails the call. Await a promise first and pass its value.
 - Available: async/await, closures, destructuring, spread, Promise, Map, Set, JSON, Math, RegExp,
   Array methods, \`new Date(x)\` with an argument.
 - **Determinism**: \`Date.now()\`, \`Math.random()\`, \`crypto.randomUUID()\` and a no-argument \`new Date()\` throw — they would

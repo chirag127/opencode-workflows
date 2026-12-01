@@ -42,8 +42,9 @@ While experimenting, use an isolated opencode data and config dir (see "Live ope
 - Import from `@opencode/plugin` with **`import type` only**; the runtime does not need it.
 - Plain TypeScript, ESM. opencode's Bun runtime loads `.ts` directly; `npm run build` produces the
   published `dist/` bundle.
-- Workflow scripts (for example `workflows/deep-research.js`) run in opencode's codemode
-  interpreter: no classes, `this`, getters, `globalThis` or imports.
+- Workflow scripts (for example `workflows/deep-research.js`) run in the psychoscript
+  interpreter: plain data in and out of the globals; no `globalThis`, imports or Node APIs
+  (`docs/SCRIPT-API.md`, "Language rules").
 
 ## Test-driven development
 
@@ -84,15 +85,20 @@ DEGRADED and N/A items are also summarized in the README's Limitations section.
 
 ## Testing against a new opencode version
 
-The plugin is pinned to one opencode release: `@opencode/plugin`, `@opencode/codemode` and
-`@opencode/cli` are all 2.3.0, and so is `engines.opencode`. Dependabot deliberately ignores
-`@opencode/*` and `effect` (which must stay the exact version `@opencode/codemode` depends on), because
-the plugin API is young and each bump must be verified by hand:
+The `@opencode/*` devDependencies (types, the CLI for the e2e suites, the TUI/GUI SDK) follow one
+opencode release (2.4.3); `engines.opencode` and the optional peer say which hosts are expected to
+work (`>=2.4.0 <3`). The plugin's runtime does not depend on opencode packages: scripts run on
+`psychoscript`, pinned exactly. Two things watch for new versions:
 
-1. On a branch, bump all `@opencode/*` packages and `engines.opencode` to the same new version, set
-   `effect` to the version the new `@opencode/codemode` depends on, then run `npm install` and check
-   that `npm ls effect` shows a single deduped copy.
-2. Read opencode's changelog for plugin API, session, permission, worktree and codemode changes.
+- **The canary workflow** (`.github/workflows/canary.yml`) runs daily. When opencode publishes a newer
+  release than the pinned one, it runs the type-check, the unit and parity suites, the build and the
+  live command checks against it, and opens or updates an issue when one fails.
+- **Dependabot** proposes `psychoscript` bumps as pull requests; their CI runs the P15/P16 sandbox
+  guard tests. It ignores `@opencode/*`, which move together, by hand:
+
+1. On a branch, bump all `@opencode/*` devDependencies to the same new version (and `@opentui/*`
+   to that release's catalog), then run `npm install`.
+2. Read opencode's changelog for plugin API, session, permission, worktree and TUI/GUI changes.
    Compare it with the verified API notes in `AGENTS.md` and `docs/OPENCODE-API-NOTES.md`.
 3. Run `npx tsc --noEmit` and `npm test`. Type errors usually point at API changes.
 4. Run the full live suite: `OPENCODE_E2E=1 npx bun test tests/e2e --timeout 600000`. It covers

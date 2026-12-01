@@ -8,6 +8,40 @@ may contain breaking changes.
 
 ## [Unreleased]
 
+### Changed
+
+- **Works with opencode 2.4** and is built and tested against 2.4.3 (`@opencode/*` 2.4.3, OpenTUI
+  0.9.9). `engines.opencode` and the optional `@opencode/plugin` peer are now the range
+  `>=2.4.0 <3`. Use 0.3.x on opencode 2.3.
+- **Scripts run on psychoscript directly** (the interpreter opencode's own Code Mode wraps since
+  2.4). The plugin no longer depends on `@opencode/codemode` or `effect`: opencode forces its own
+  `effect` on every plugin module, so an effect-based interpreter broke whenever the two drifted
+  (on 2.3.0 every run crashed). psychoscript's root entry imports no `effect`, so a new opencode
+  release can no longer break the sandbox that way. psychoscript is pinned exactly.
+- Scripts may now use classes, getters and setters (the authoring guide says so); `#private` fields,
+  `globalThis` and `new` on your own functions still fail.
+
+### Added
+
+- **Daily canary workflow** (`.github/workflows/canary.yml`): when opencode publishes a newer release
+  than the pinned one, it runs the type-check, all suites, the build and the live command checks
+  against it and opens or updates an issue on failure.
+- Desktop app: the composer pill shows an animated icon for running runs (opencode 2.4 plugin icons).
+
+### Fixed
+
+- A function or a promise inside `agent()` arguments fails the call again ("contains a function",
+  "contains an un-awaited Promise"). On opencode 2.4's codemode the function was silently dropped
+  and the promise awaited, which delayed the call so agent indices no longer followed call order
+  (resume replayed the wrong agents) and a late-resolved promise could deadlock the script.
+- Background jobs (X31): agents that start opencode 2.4's `video` or `codemode` background jobs are
+  read only after the job reported, like subagent and image jobs.
+- A stopped agent no longer leaves a `session.wait` pending on the server (opencode 2.4 request
+  signals).
+- Desktop app: opencode 2.4 removed the `outline-steer` icon; the urgent-message button uses the
+  plugin's own copy. Panel rows show models without their provider, so the model name is no longer
+  cut off as `opencode/…` (the full ref is in the hover text).
+
 ## [0.3.1] - 2026-11-18
 
 ### Fixed

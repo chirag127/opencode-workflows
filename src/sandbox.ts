@@ -15,24 +15,24 @@
 //   <body>                          user body, Date constructions rewritten in place (same lines)
 //   })(); })(); })();               (CLOSE)
 //
-// Determinism guards (P15). codemode forbids `new` on any non-builtin function (user functions and
-// host extension functions alike), so a shadowing `Date` function cannot be constructed. Instead,
-// the body is parsed with acorn (same options codemode uses) and every `new Date(...)` whose `Date`
+// Determinism guards (P15). The interpreter forbids `new` on any non-builtin function (user functions
+// and host functions alike), so a shadowing `Date` function cannot be constructed. Instead, the body
+// is parsed with acorn (script goal, as the interpreter parses it) and every `new Date(...)` whose `Date`
 // is the global is rewritten to `__wf_newDate(...)`, and `x instanceof Date` to
 // `__wf_isDate(x)`. The rewrite only changes columns, never lines. `Date` itself is shadowed
 // by a plain function: `Date()` and `Date.now()` throw; `Date.UTC`/`Date.parse` delegate. `Math` is
 // a copy of the native members with `random` throwing, and `crypto` a stand-in whose
 // `randomUUID`/`getRandomValues` throw. The captured natives are hidden from the body, and so is
-// codemode's `require` (since 2.3.0 it loads a global by name, e.g. `require("Math")` would return
-// the native Math); `import()` does the same, so the body syntax check rejects it outright.
-// Known gaps: `new Date` via an alias (`const D = Date; new D(0)`) throws codemode's
+// the interpreter's `require` (it loads a global by name, e.g. `require("Math")` would return the
+// native Math); `import()` does the same, so the body syntax check rejects it outright.
+// Known gaps: `new Date` via an alias (`const D = Date; new D(0)`) throws the interpreter's
 // "cannot be constructed" error instead of working; `Date.prototype` is not exposed; the guards are
 // hygiene, not a security boundary — deliberate evasion such as `new Date(0).constructor.now()`
 // still reaches the native clock.
 // If the body declares its own binding named `Date`, no rewrite happens (its semantics are kept).
 //
-// Abort: executeProgram races the codemode Effect (run with Effect.runPromise's `signal`, which
-// interrupts the interpreter fiber — busy loops included) against the signal, and wraps every host
+// Abort: executeProgram races the run (psychoscript's `run({signal})`, which stops the interpreter,
+// busy loops included) against the signal, and wraps every host
 // global so that (a) calls made after abort throw immediately without reaching the host and
 // (b) pending async host calls reject as soon as the signal fires. The host functions themselves
 // are expected to observe the same signal to cancel the underlying work (child sessions).
