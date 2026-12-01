@@ -1,7 +1,8 @@
 // Background jobs of a workflow child (opencode 2.3+; PARITY X31).
 //
 // opencode 2.3's `subagent` tool always runs in the background: the call returns at once, the
-// child's turn can end, and the job's `<subagent>` report wakes the child later into a new
+// child's turn can end, and the job's report (`<background-result kind="subagent">` since 2.4,
+// `<subagent>` before) wakes the child later into a new
 // execution (core/tool/plugin/subagent.ts). session.wait() awaits executions, not jobs, and a job
 // is visible to a plugin only in the `experimental.idle` event's `background` list. So the idle hook
 // reports the child's own jobs here and the runner keeps waiting after wait() while the latest
@@ -12,8 +13,11 @@
 // it when the agent settles; a hook only writes a record that exists, so a report that wakes the
 // child after it settled leaves nothing behind.
 //
-// Only subagent and image jobs are waited for: they finish and report. A background shell (a dev
-// server, a watcher) may run for good; it is listed for information only, as core/plugin/goal.ts does.
+// Waited for: the kinds that finish and post a report that wakes the child: subagent, image, and
+// since opencode 2.4 video (on while a video-capable model is configured) and codemode (only with
+// the `full_codemode` flag: an `execute` call run in the background or past 2 minutes). A background
+// shell (a dev server, a watcher) may run for good; it is listed for information only, as
+// core/plugin/goal.ts does.
 
 import type { StorageLike } from "./submit.ts"
 
@@ -23,11 +27,11 @@ export const JOBS_STORAGE_PREFIX = "workflow-jobs/"
 export const BACKGROUND_WAIT_MS = 30 * 60_000
 
 /** The job kinds whose completion report wakes the child (and that therefore end). */
-export const AWAITED_JOB_KINDS: readonly string[] = ["subagent", "image"]
+export const AWAITED_JOB_KINDS: readonly string[] = ["subagent", "image", "video", "codemode"]
 
 export interface BackgroundJob {
   kind: string
-  /** subagent: its description; image: its path. */
+  /** subagent: its description; image, video: its path; codemode: its job id. */
   label?: string
 }
 
@@ -55,7 +59,11 @@ export function ownJobs(sessionID: string, background: ReadonlyArray<Record<stri
   const out: BackgroundJob[] = []
   for (const w of background ?? []) {
     if (!w || w.sessionID !== sessionID || !AWAITED_JOB_KINDS.includes(String(w.kind))) continue
-    const label = typeof w.description === "string" ? w.description : typeof w.path === "string" ? w.path : undefined
+    const label =
+      typeof w.description === "string" ? w.description
+      : typeof w.path === "string" ? w.path
+      : typeof w.jobID === "string" ? w.jobID
+      : undefined
     out.push({ kind: String(w.kind), ...(label ? { label: label.slice(0, 120) } : {}) })
   }
   return out

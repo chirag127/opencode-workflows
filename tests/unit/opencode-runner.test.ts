@@ -543,6 +543,21 @@ describe("createOpencodeRunner", () => {
     expect(fake.calls.interrupt).toEqual([{ sessionID: out.sessionID }])
   })
 
+  test("P23 opencode 2.4: stopping an agent cancels its pending session.wait through the wait's signal", async () => {
+    const { fake, runner } = setup({ respond: () => ({ hang: true, text: "partial" }) })
+    const r = req("x")
+    const p = runner.run(r.request)
+    while (fake.calls.prompt.length === 0) await Bun.sleep(1)
+    await Bun.sleep(5)
+    const waits = fake.calls.waitSignals as AbortSignal[]
+    expect(waits.length).toBeGreaterThan(0)
+    expect(waits.every((s) => !s.aborted)).toBe(true)
+    r.controller.abort()
+    expect((await p).status).toBe("stopped")
+    // The turn's wait was cancelled (it rejects on 2.4; the runner swallows that), not left pending.
+    expect(waits[0]!.aborted).toBe(true)
+  })
+
   test("P23 already-aborted signal: nothing is created", async () => {
     const { fake, runner } = setup()
     const r = req("x")
