@@ -38,6 +38,10 @@ may contain breaking changes.
   read only after the job reported, like subagent and image jobs.
 - A stopped agent no longer leaves a `session.wait` pending on the server (opencode 2.4 request
   signals).
+- A class expression named `Date` (`const X = class Date { … }`) keeps its own `new Date(…)`; the
+  determinism rewrite only skipped class declarations.
+- The `workflow` tool description no longer says classes and getters are unsupported (they work on
+  psychoscript) and says that arguments to the globals are plain data.
 - Desktop app: opencode 2.4 removed the `outline-steer` icon; the urgent-message button uses the
   plugin's own copy. Panel rows show models without their provider, so the model name is no longer
   cut off as `opencode/…` (the full ref is in the hover text).

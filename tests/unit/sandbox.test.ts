@@ -133,6 +133,10 @@ describe("determinism guards (P15)", () => {
     const r = err(await run("})(); })(); return Math.random(); (async () => { (async () => {"))
     expect(r.kind).toBe("ParseError")
   })
+  test("a class expression named Date keeps its own semantics (no rewrite of its `new Date`)", async () => {
+    const r = ok(await run("const X = class Date { constructor(v) { this.v = v } static make() { return new Date(5) } }\nreturn X.make().v"))
+    expect(r).toBe(5)
+  })
   test("line numbers stay correct after the Date rewrite", async () => {
     const r = err(await run("const d = new Date(0)\nconst e = new Date(1)\nnull.x"))
     expect(r.error).toContain("line 3")

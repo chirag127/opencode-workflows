@@ -187,7 +187,7 @@ function declaresDate(ast: AnyNode): boolean {
       if (n.id) patternNames(n.id, names)
       for (const p of n.params) patternNames(p, names)
     } else if (n.type === "CatchClause") patternNames(n.param, names)
-    else if (n.type === "ClassDeclaration" && n.id) patternNames(n.id, names)
+    else if ((n.type === "ClassDeclaration" || n.type === "ClassExpression") && n.id) patternNames(n.id, names)
   })
   return names.has("Date")
 }
