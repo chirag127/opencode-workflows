@@ -13,7 +13,7 @@ import {
 } from "../../src/registry.ts"
 import { parseScript } from "../../src/meta.ts"
 import * as acorn from "acorn"
-import { buildProgram, executeProgram } from "../../src/sandbox.ts"
+import { buildProgram, executeProgram, type HostGlobal } from "../../src/sandbox.ts"
 import { AUTHORING_REFERENCE, TOOL_DESCRIPTION } from "../../src/authoring.ts"
 
 let tmp: string
@@ -344,7 +344,7 @@ function fakeHost(opts: { verdict?: (claim: string, n: number) => unknown; failS
     if (opts.failSearch) throw new Error("rate limited")
     return `Notes for ${prompt.slice(0, 40)} https://src.example`
   }
-  const globals: Record<string, Function> = {
+  const globals: Record<string, HostGlobal> = {
     __agent,
     __phase: (t: string) => void phases.push(t),
     __log: (m: string) => void logs.push(m),
@@ -539,7 +539,7 @@ describe("authoring reference (P58)", () => {
       const parsed = parseScript(b)
       if (!parsed.ok) throw new Error(parsed.error)
       let n = 0
-      const globals: Record<string, Function> = {
+      const globals: Record<string, HostGlobal> = {
         __agent: async (_p: string, o: any) => answers(o, ++n),
         __phase: () => undefined,
         __log: () => undefined,

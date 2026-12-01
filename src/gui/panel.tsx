@@ -4,9 +4,9 @@
 // and every button goes back through `run(row, key)` (actionFor, as the TUI keys do).
 
 import { Index, Show, type Accessor, type JSX } from "solid-js"
-import type { Context } from "@opencode/plugin/gui"
+import type { Context, IconName } from "@opencode/plugin/gui"
 import type { Row } from "../client/tree.ts"
-import { rowButtons, rowText, type RowTone, type Translate } from "./model.ts"
+import { rowButtons, rowText, type ButtonID, type RowTone, type Translate } from "./model.ts"
 
 export interface TreePanelProps {
   ctx: Context
@@ -24,6 +24,8 @@ export interface TreePanelProps {
   viewedSessionID: Accessor<string | null>
   isOpen: (key: string) => boolean
   run: (row: Row, key: string) => void
+  /** Icons that replace the catalog defaults per button (the plugin's declared `steer`, opencode 2.4+). */
+  icons?: Partial<Record<ButtonID, IconName>>
 }
 
 // Fixed tones that read on light and dark themes alike (no undocumented host CSS variables).
@@ -71,7 +73,7 @@ export function TreePanel(props: TreePanelProps): JSX.Element {
       <Index each={props.rows()}>
         {(row) => {
           const text = () => rowText(row(), props.now())
-          const buttons = () => rowButtons(row(), { open: props.isOpen(row().key), viewedSessionID: props.viewedSessionID() }, props.t)
+          const buttons = () => rowButtons(row(), { open: props.isOpen(row().key), viewedSessionID: props.viewedSessionID(), icons: props.icons }, props.t)
           const tone = () => {
             const t = text().tone
             return t ? TONE_COLOR[t] : undefined

@@ -40,7 +40,7 @@ import { availableParallelism, cpus } from "node:os"
 import { join } from "node:path"
 import { agentKey, type ReplayCursor } from "./journal.ts"
 import { AgentMailbox, type MessageFrom, type MessageVia } from "./mailbox.ts"
-import { buildProgram, executeProgram } from "./sandbox.ts"
+import { buildProgram, executeProgram, type HostGlobal } from "./sandbox.ts"
 import { preflightSchema } from "./schema.ts"
 import { SCRIPT_FILE, type RunStore } from "./store.ts"
 import {
@@ -649,7 +649,7 @@ export class WorkflowRun {
     void this.settled()
   }
 
-  private globals(ctx: ExecContext): Record<string, Function> {
+  private globals(ctx: ExecContext): Record<string, HostGlobal> {
     return {
       __agent: (prompt: unknown, opts: unknown) => this.callAgent(ctx, prompt, opts),
       __phase: (title: unknown) => this.setPhase(ctx, String(title)),

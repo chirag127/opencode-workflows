@@ -173,7 +173,9 @@ describe("GUI entry (desktop app companion, X28–X30)", () => {
       new Function("require", "module", "exports", code)(require, module, module.exports)
       const plugin = ("default" in module.exports ? module.exports.default : module.exports) as Record<string, unknown>
       expect(typeof plugin.setup).toBe("function")
-      expect(Object.keys(plugin).sort()).toEqual(["i18n", "setup"])
+      expect(Object.keys(plugin).sort()).toEqual(["i18n", "icons", "setup"])
+      // opencode 2.4 dropped the catalog's outline-steer; the plugin declares the same artwork.
+      expect(String((plugin as { icons?: Record<string, string> }).icons?.steer)).toMatch(/^<svg[\s\S]*currentColor[\s\S]*<\/svg>$/)
       const i18n = plugin.i18n as { en: Record<string, unknown> }
       expect(Object.values(i18n.en).every((v) => typeof v === "string")).toBe(true)
       expect(i18n.en["panel.title"]).toBe("Workflows")

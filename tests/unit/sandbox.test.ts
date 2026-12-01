@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test"
-import { BODY_LINE_OFFSET, buildProgram, checkBodySyntax, executeProgram, type ExecuteResult } from "../../src/sandbox.ts"
+import { BODY_LINE_OFFSET, buildProgram, checkBodySyntax, executeProgram, type ExecuteResult, type HostGlobal } from "../../src/sandbox.ts"
 import { PRELUDE } from "../../src/prelude.ts"
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
 /** Host globals with sensible defaults; override per test. */
-function hostGlobals(over: Record<string, Function> = {}): Record<string, Function> {
+function hostGlobals(over: Record<string, HostGlobal> = {}): Record<string, HostGlobal> {
   return {
     __agent: async (prompt: string) => `echo:${prompt}`,
     __phase: () => undefined,
@@ -17,7 +17,7 @@ function hostGlobals(over: Record<string, Function> = {}): Record<string, Functi
   }
 }
 
-async function run(body: string, args?: unknown, globals: Record<string, Function> = {}, opts = {}) {
+async function run(body: string, args?: unknown, globals: Record<string, HostGlobal> = {}, opts = {}) {
   return executeProgram(buildProgram(body, args), hostGlobals(globals), opts)
 }
 

@@ -250,14 +250,20 @@ class AbortedError extends Error {
   }
 }
 
-function wrapGlobals(globals: Record<string, Function>, signal: AbortSignal | undefined): Record<string, Function> {
+/**
+ * A host global exposed to the script. Typed as a concrete function: codemode 2.4's
+ * `Extension.Services` recurses into the members of a bare `Function` (TS2589).
+ */
+export type HostGlobal = (...args: any[]) => unknown
+
+function wrapGlobals(globals: Record<string, HostGlobal>, signal: AbortSignal | undefined): Record<string, HostGlobal> {
   if (!signal) return globals
   const aborted = new Promise<never>((_, reject) => {
     if (signal.aborted) reject(new AbortedError())
     else signal.addEventListener("abort", () => reject(new AbortedError()), { once: true })
   })
   aborted.catch(() => {})
-  const out: Record<string, Function> = {}
+  const out: Record<string, HostGlobal> = {}
   for (const [name, fn] of Object.entries(globals)) {
     out[name] = (...a: unknown[]) => {
       if (signal.aborted) throw new AbortedError()
@@ -276,7 +282,7 @@ function wrapGlobals(globals: Record<string, Function>, signal: AbortSignal | un
  */
 export async function executeProgram(
   program: string,
-  globals: Record<string, Function>,
+  globals: Record<string, HostGlobal>,
   opts: ExecuteOptions = {},
 ): Promise<ExecuteResult> {
   if (program.startsWith(PARSE_ERROR_SENTINEL)) {

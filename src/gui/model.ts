@@ -188,7 +188,9 @@ const BUTTON_ICON: Record<ButtonID, IconName> = {
   resume: "refresh",
   stop: "stop",
   message: "speech-bubble",
-  urgent: "outline-steer",
+  // Fallback only: the panel passes the plugin's declared steer icon (src/gui/icons.ts), since
+  // opencode 2.4 removed `outline-steer` from the app's catalog.
+  urgent: "enter",
 }
 
 /**
@@ -197,9 +199,13 @@ const BUTTON_ICON: Record<ButtonID, IconName> = {
  * direction that changes something), open (unless it is the session the panel is next to), pause or
  * resume on run rows, stop, message and urgent message.
  */
-export function rowButtons(row: Row, opts: { open: boolean; viewedSessionID?: string | null }, t: Translate = translator()): RowButton[] {
+export function rowButtons(
+  row: Row,
+  opts: { open: boolean; viewedSessionID?: string | null; icons?: Partial<Record<ButtonID, IconName>> },
+  t: Translate = translator(),
+): RowButton[] {
   const out: RowButton[] = []
-  const add = (id: ButtonID, key: string, label: string, icon: IconName = BUTTON_ICON[id]) => out.push({ id, key, icon, label })
+  const add = (id: ButtonID, key: string, label: string, icon: IconName = opts.icons?.[id] ?? BUTTON_ICON[id]) => out.push({ id, key, icon, label })
   const applies = (a: Action | null): a is Action => !!a && a.type !== "toast"
   if (row.kind !== "agent") {
     const key = opts.open ? "left" : "right"

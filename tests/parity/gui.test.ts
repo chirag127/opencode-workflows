@@ -5,6 +5,7 @@
 import { describe, expect, test } from "bun:test"
 import { actionFor, isOpen, rowsFor, TreeStore, type Row } from "../../src/client/tree.ts"
 import en from "../../src/gui/i18n/en.ts"
+import { steer as steerIcon } from "../../src/gui/icons.ts"
 import {
   actionToast,
   controlToast,
@@ -172,6 +173,22 @@ describe("X29 side panel tree", () => {
     expect(ids(rows.find((r) => r.key === "run:wf_done"))).toEqual(["fold", "open"])
     const fold = rowButtons(rows.find((r) => r.key === "run:wf_ab12")!, { open: true }, t)[0]!
     expect(fold).toMatchObject({ id: "fold", key: "left", icon: "chevron-down", label: "Collapse" })
+  })
+
+  test("X29 urgent uses the plugin's own steer icon when the host declares it, else a catalog icon (opencode 2.4 dropped outline-steer)", () => {
+    const row = rows.find((r) => r.key === "agent:wf_ab12:1")!
+    const urgent = (o: Parameters<typeof rowButtons>[1]) => rowButtons(row, o, t).find((b) => b.id === "urgent")!
+    expect(urgent({ open: false }).icon).toBe("enter")
+    expect(String(urgent({ open: false, icons: { urgent: "dynamic-workflows:steer" as never } }).icon)).toBe("dynamic-workflows:steer")
+    // Other buttons keep their catalog icons.
+    expect(rowButtons(row, { open: false, icons: { urgent: "x" as never } }, t).find((b) => b.id === "stop")!.icon).toBe("stop")
+  })
+
+  test("X29 the declared steer icon is one self-contained SVG document using currentColor", () => {
+    expect(steerIcon.startsWith("<svg")).toBe(true)
+    expect(steerIcon).toContain('viewBox="0 0 16 16"')
+    expect(steerIcon).toContain("currentColor")
+    expect(steerIcon).not.toMatch(/<script|href=/i)
   })
 
   test("X29 open is left out when it would open the session the panel is next to", () => {
