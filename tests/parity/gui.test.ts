@@ -5,7 +5,7 @@
 import { describe, expect, test } from "bun:test"
 import { actionFor, isOpen, rowsFor, TreeStore, type Row } from "../../src/client/tree.ts"
 import en from "../../src/gui/i18n/en.ts"
-import { steer as steerIcon } from "../../src/gui/icons.ts"
+import { running as runningIcon, steer as steerIcon } from "../../src/gui/icons.ts"
 import {
   actionToast,
   controlToast,
@@ -184,6 +184,18 @@ describe("X29 side panel tree", () => {
     expect(rowButtons(row, { open: false, icons: { urgent: "x" as never } }, t).find((b) => b.id === "stop")!.icon).toBe("stop")
   })
 
+  test("X28 a running run's pill row uses the plugin's animated running icon when the host declares it; paused keeps its icon", () => {
+    const view = (icons?: { running?: string }) => pillView(s, S, t, icons as never)!
+    const icon = (v: ReturnType<typeof view>, id: string) => String(v.rows.find((r) => r.id === id)?.icon)
+    expect(icon(view(), "wf_ab12")).toBe("status-active")
+    expect(icon(view({ running: "dynamic-workflows:running" }), "wf_ab12")).toBe("dynamic-workflows:running")
+    expect(icon(view({ running: "dynamic-workflows:running" }), "wf_paused")).toBe("circle-exclamation")
+    expect(runningIcon).toMatch(/^<svg[\s\S]*<\/svg>$/)
+    expect(runningIcon).toContain("<animateTransform")
+    expect(runningIcon).toContain("currentColor")
+    expect(runningIcon).not.toMatch(/<script|href=/i)
+  })
+
   test("X29 the declared steer icon is one self-contained SVG document using currentColor", () => {
     expect(steerIcon.startsWith("<svg")).toBe(true)
     expect(steerIcon).toContain('viewBox="0 0 16 16"')
@@ -210,11 +222,28 @@ describe("X29 side panel tree", () => {
     expect(queued.detail).toBe("queued")
   })
 
+  test("X29 a row shows the model without its provider (the panel is narrow); the hover text keeps the full ref", () => {
+    const base = rows.find((r) => r.key === "agent:wf_ab12:3")
+    if (base?.kind !== "agent") throw new Error("fixture has no agent 3")
+    const row = { ...base, agent: { ...base.agent, model: "opencode/deepseek-v4.1-flash-free#low" } } as Row
+    const text = rowText(row, 65_000)
+    expect(text.detail).toBe("failed · 0 · 1m05s · deepseek-v4.1-flash-free#low · bad")
+    expect(text.hint).toBe("failed · 0 · 1m05s · opencode/deepseek-v4.1-flash-free#low · bad")
+    // Phases list their agents' models the same way; free-form labels stay as written.
+    const ph = rows.find((r) => r.kind === "phase" && r.title === "Research")
+    if (ph?.kind !== "phase") throw new Error("fixture has no Research phase")
+    const listed = rowText({ ...ph, phase: { ...ph.phase, model: "opencode/glm-5.3-flash-free, openai/gpt-5.4-mini" } } as Row, 65_000)
+    expect(listed.detail.startsWith("glm-5.3-flash-free, gpt-5.4-mini · ")).toBe(true)
+    const label = rowText({ ...ph, phase: { ...ph.phase, model: "fast models" } } as Row, 65_000)
+    expect(label.detail.startsWith("fast models · ")).toBe(true)
+    expect(label.hint).toBeUndefined()
+  })
+
   test("X29 a declared phase that has no agents yet shows the queued glyph, not ✓", () => {
     const base = rows.find((r) => r.kind === "phase" && r.title === "Research")
     if (base?.kind !== "phase") throw new Error("fixture has no Research phase")
     const pending = { ...base, title: "Report", phase: { title: "Report", model: "m/report", agents: 0, done: 0, running: 0, tokens: 0, elapsedMs: null } }
-    expect(rowText(pending, 65_000)).toMatchObject({ glyph: "◌", title: "Report", detail: "m/report · 0/0" })
+    expect(rowText(pending, 65_000)).toMatchObject({ glyph: "◌", title: "Report", detail: "report · 0/0", hint: "m/report · 0/0" })
     const finished = { ...pending, phase: { ...pending.phase, agents: 2, done: 2 } }
     expect(rowText(finished, 65_000).glyph).toBe("✓")
   })

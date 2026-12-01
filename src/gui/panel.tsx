@@ -102,7 +102,7 @@ export function TreePanel(props: TreePanelProps): JSX.Element {
                 <span style={{ "white-space": "nowrap", overflow: "hidden", "text-overflow": "ellipsis", "font-weight": row().kind === "run" ? 600 : 400 }}>
                   {text().title}
                 </span>
-                <span style={{ ...muted, "font-size": "12px", "white-space": "nowrap", overflow: "hidden", "text-overflow": "ellipsis" }} title={text().detail}>
+                <span style={{ ...muted, "font-size": "12px", "white-space": "nowrap", overflow: "hidden", "text-overflow": "ellipsis" }} title={text().hint ?? text().detail}>
                   {text().detail}
                 </span>
               </div>
