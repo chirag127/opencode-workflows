@@ -102,3 +102,4 @@ messages; assistant messages are `{type:"assistant", content:[{type:"text", text
   and design decisions such as how the parent model sees per-agent outputs (`agent-output-access.md`).
 - `docs/notes/` — maintainer notes and drafts (not published anywhere).
 - `docs/assets/` — images used by the README.
+- `okf/index.md` — fork-only knowledge notes (architecture, commands with healthy output).
